@@ -3,6 +3,7 @@ import { fmtDate, fmtShortDate, useExercises, useWorkouts } from '../lib/hooks'
 import { classifyTrend, exerciseSessions, fmtSets, fmtWeight, prHistory, sessionsSinceProgress } from '../lib/overload'
 import { navigate } from '../lib/router'
 import { TrendLine, VolumeBars } from '../components/Charts'
+import { MuscleEditor } from '../components/MuscleEditor'
 import { Card, Empty, Header, Page, Stat, TrendBadge } from '../components/ui'
 
 const r1 = (n: number) => fmtWeight(Math.round(n * 10) / 10)
@@ -77,6 +78,7 @@ export function ExerciseDetail({ id }: { id: string }) {
             </Card>
           </>
         )}
+        {ex && <MuscleEditor exercise={ex} />}
       </Page>
     </>
   )

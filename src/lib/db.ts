@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type { Exercise, Routine, Workout } from './types'
 import { SEED_EXERCISES } from './seed'
+import { defaultMusclesFor } from './muscles'
 
 export class AppDB extends Dexie {
   exercises!: Table<Exercise, string>
@@ -13,6 +14,18 @@ export class AppDB extends Dexie {
       workouts: 'id, status, startedAt, routineId',
       routines: 'id, name, updatedAt',
     })
+    // v2: 운동별 주동근/보조근 필드 추가. 기존 데이터는 유지하고 기본 매핑만 채움
+    this.version(2)
+      .stores({
+        exercises: 'id, name, bodyPart',
+        workouts: 'id, status, startedAt, routineId',
+        routines: 'id, name, updatedAt',
+      })
+      .upgrade((tx) =>
+        tx.table('exercises').toCollection().modify((ex: Exercise) => {
+          if (!ex.primary) Object.assign(ex, defaultMusclesFor(ex))
+        }),
+      )
     this.on('populate', (tx) => {
       tx.table('exercises').bulkAdd(SEED_EXERCISES)
     })

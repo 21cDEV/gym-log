@@ -1,4 +1,5 @@
 import type { BodyPart, Exercise } from './types'
+import { defaultMusclesFor } from './muscles'
 
 const LIST: Record<BodyPart, string[]> = {
   가슴: ['벤치프레스', '인클라인 벤치프레스', '덤벨 벤치프레스', '인클라인 덤벨 프레스', '체스트 프레스 머신', '덤벨 플라이', '펙덱 플라이', '케이블 크로스오버', '딥스', '푸시업'],
@@ -11,5 +12,10 @@ const LIST: Record<BodyPart, string[]> = {
 }
 
 export const SEED_EXERCISES: Exercise[] = Object.entries(LIST).flatMap(([bodyPart, names]) =>
-  names.map((name, i) => ({ id: `seed-${bodyPart}-${i}`, name, bodyPart: bodyPart as BodyPart })),
+  names.map((name, i) => ({
+    id: `seed-${bodyPart}-${i}`,
+    name,
+    bodyPart: bodyPart as BodyPart,
+    ...defaultMusclesFor({ name, bodyPart: bodyPart as BodyPart }),
+  })),
 )

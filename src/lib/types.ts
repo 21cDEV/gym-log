@@ -6,7 +6,17 @@ export interface Exercise {
   name: string
   bodyPart: BodyPart
   custom?: boolean
+  /** 주동근 (가중치 1.0). 없으면 기본 매핑/부위 기준으로 추론 */
+  primary?: Muscle[]
+  /** 보조근 (가중치 0.5) */
+  secondary?: Muscle[]
 }
+
+export const MUSCLES = [
+  'chest', 'shoulders', 'biceps', 'triceps', 'forearms', 'abs',
+  'lats', 'traps', 'lowerBack', 'glutes', 'quads', 'hamstrings', 'calves',
+] as const
+export type Muscle = (typeof MUSCLES)[number]
 
 export interface SetEntry {
   weight: number

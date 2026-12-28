@@ -6,6 +6,7 @@ import {
 } from '../lib/overload'
 import { navigate } from '../lib/router'
 import { VolumeBars } from '../components/Charts'
+import { MuscleMapCard } from '../components/MuscleMap'
 import { Button, Card, Empty, Header, Icon, Page, Stat, TrendBadge } from '../components/ui'
 
 const ORDER: Record<TrendStatus, number> = { 하락: 0, 정체: 1, 상승: 2, '데이터 부족': 3 }
@@ -85,6 +86,8 @@ export function DashboardScreen() {
                 ))}
               </ul>
             </Card>
+
+            <MuscleMapCard workouts={done} exMap={map} now={now} />
 
             <div className="grid sm:grid-cols-2 gap-4">
               <Card>
