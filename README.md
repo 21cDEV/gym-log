@@ -37,6 +37,8 @@ HTTPS로 배포되어 있어 홈 화면에 설치하면 오프라인에서도 �
 git add -A && git commit -m "변경 내용" && git push
 ```
 
+`git push`가 `could not read Username` 오류로 실패하면 GitHub CLI 인증을 git에 연결하세요(한 번만): `gh auth setup-git`
+
 ## 개발 서버를 폰에서 열기 (같은 Wi-Fi)
 1. PC에서 `npm run dev` 실행 (`vite --host`라서 LAN에 열립니다).
 2. 터미널의 `Network: http://192.168.x.x:5173/` 주소를 폰 브라우저에 입력.
