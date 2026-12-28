@@ -4,22 +4,40 @@
 import { DAY, doneSets, round2, weekStart } from './overload'
 import type { BodyPart, Exercise, Muscle, Workout } from './types'
 import { MUSCLES } from './types'
+import { LEGACY_BODY_PART, LEGACY_DEFAULTS, type LegacyMap } from './muscles-legacy'
 
 export const MUSCLE_LABEL: Record<Muscle, string> = {
-  chest: '가슴',
-  shoulders: '어깨',
+  chestUpper: '윗가슴',
+  chest: '가슴 중하부',
+  frontDelts: '전면 삼각근',
+  sideDelts: '측면 삼각근',
+  rearDelts: '후면 삼각근',
   biceps: '이두',
   triceps: '삼두',
   forearms: '전완',
-  abs: '복근',
-  lats: '광배',
-  traps: '승모·등 상부',
-  lowerBack: '허리(척추기립근)',
+  abs: '복직근',
+  obliques: '복사근',
+  trapsUpper: '승모근 상부',
+  trapsMid: '승모근 중하부·능형근',
+  lats: '광배근',
+  lowerBack: '척추기립근',
   glutes: '둔근',
+  gluteMed: '중둔근',
+  adductors: '내전근',
   quads: '대퇴사두',
   hamstrings: '햄스트링',
   calves: '종아리',
 }
+
+/** 표/편집기 그룹 */
+export const MUSCLE_GROUPS: { label: string; muscles: Muscle[] }[] = [
+  { label: '가슴', muscles: ['chestUpper', 'chest'] },
+  { label: '어깨', muscles: ['frontDelts', 'sideDelts', 'rearDelts'] },
+  { label: '팔', muscles: ['biceps', 'triceps', 'forearms'] },
+  { label: '코어', muscles: ['abs', 'obliques'] },
+  { label: '등', muscles: ['trapsUpper', 'trapsMid', 'lats', 'lowerBack'] },
+  { label: '하체', muscles: ['glutes', 'gluteMed', 'adductors', 'quads', 'hamstrings', 'calves'] },
+]
 
 export const PRIMARY_WEIGHT = 1
 export const SECONDARY_WEIGHT = 0.5
@@ -30,52 +48,53 @@ export interface MuscleMap {
 }
 
 const M = (primary: Muscle[], secondary: Muscle[] = []): MuscleMap => ({ primary, secondary })
+const PRESS_SHOULDER: Muscle[] = ['frontDelts']
 
 /** 기본 운동 라이브러리의 근육 매핑 (운동 이름 기준) */
 export const DEFAULT_MUSCLES: Record<string, MuscleMap> = {
   // 가슴
-  벤치프레스: M(['chest'], ['triceps', 'shoulders']),
-  '인클라인 벤치프레스': M(['chest'], ['shoulders', 'triceps']),
-  '덤벨 벤치프레스': M(['chest'], ['triceps', 'shoulders']),
-  '인클라인 덤벨 프레스': M(['chest'], ['shoulders', 'triceps']),
-  '체스트 프레스 머신': M(['chest'], ['triceps', 'shoulders']),
-  '덤벨 플라이': M(['chest'], ['shoulders']),
-  '펙덱 플라이': M(['chest'], ['shoulders']),
-  '케이블 크로스오버': M(['chest'], ['shoulders']),
-  딥스: M(['chest', 'triceps'], ['shoulders']),
-  푸시업: M(['chest'], ['triceps', 'shoulders', 'abs']),
+  벤치프레스: M(['chest'], ['chestUpper', 'triceps', ...PRESS_SHOULDER]),
+  '인클라인 벤치프레스': M(['chestUpper'], ['chest', 'frontDelts', 'triceps']),
+  '덤벨 벤치프레스': M(['chest'], ['chestUpper', 'triceps', 'frontDelts']),
+  '인클라인 덤벨 프레스': M(['chestUpper'], ['chest', 'frontDelts', 'triceps']),
+  '체스트 프레스 머신': M(['chest'], ['chestUpper', 'triceps', 'frontDelts']),
+  '덤벨 플라이': M(['chest'], ['chestUpper', 'frontDelts']),
+  '펙덱 플라이': M(['chest'], ['chestUpper', 'frontDelts']),
+  '케이블 크로스오버': M(['chest'], ['chestUpper', 'frontDelts']),
+  딥스: M(['chest', 'triceps'], ['frontDelts']),
+  푸시업: M(['chest'], ['chestUpper', 'triceps', 'frontDelts', 'abs']),
   // 등
-  데드리프트: M(['hamstrings', 'glutes', 'lowerBack'], ['quads', 'traps', 'lats', 'forearms']),
-  풀업: M(['lats'], ['biceps', 'forearms', 'traps']),
-  친업: M(['lats', 'biceps'], ['forearms']),
-  랫풀다운: M(['lats'], ['biceps', 'forearms']),
-  '바벨 로우': M(['lats', 'traps'], ['biceps', 'lowerBack', 'shoulders', 'forearms']),
-  '덤벨 로우': M(['lats', 'traps'], ['biceps', 'shoulders']),
-  '시티드 케이블 로우': M(['lats', 'traps'], ['biceps', 'shoulders']),
-  'T바 로우': M(['lats', 'traps'], ['biceps', 'lowerBack', 'shoulders']),
-  '원암 덤벨 로우': M(['lats'], ['traps', 'biceps', 'shoulders']),
+  데드리프트: M(['hamstrings', 'glutes', 'lowerBack'], ['quads', 'trapsUpper', 'trapsMid', 'lats', 'forearms', 'adductors']),
+  풀업: M(['lats'], ['biceps', 'trapsMid', 'rearDelts', 'forearms']),
+  친업: M(['lats', 'biceps'], ['trapsMid', 'forearms']),
+  랫풀다운: M(['lats'], ['biceps', 'trapsMid', 'rearDelts']),
+  '바벨 로우': M(['lats', 'trapsMid'], ['rearDelts', 'biceps', 'lowerBack', 'forearms']),
+  '덤벨 로우': M(['lats', 'trapsMid'], ['rearDelts', 'biceps']),
+  '시티드 케이블 로우': M(['trapsMid', 'lats'], ['rearDelts', 'biceps']),
+  'T바 로우': M(['trapsMid', 'lats'], ['rearDelts', 'biceps', 'lowerBack']),
+  '원암 덤벨 로우': M(['lats'], ['trapsMid', 'rearDelts', 'biceps']),
   '스트레이트 암 풀다운': M(['lats'], ['triceps']),
-  '루마니안 데드리프트': M(['hamstrings', 'glutes'], ['lowerBack', 'forearms']),
+  '루마니안 데드리프트': M(['hamstrings', 'glutes'], ['lowerBack', 'adductors', 'forearms']),
   // 어깨
-  '오버헤드 프레스': M(['shoulders'], ['triceps', 'traps', 'abs']),
-  '덤벨 숄더 프레스': M(['shoulders'], ['triceps']),
-  '숄더 프레스 머신': M(['shoulders'], ['triceps']),
-  '사이드 레터럴 레이즈': M(['shoulders'], ['traps']),
-  '프론트 레이즈': M(['shoulders']),
-  '리어 델트 플라이': M(['shoulders'], ['traps']),
-  페이스풀: M(['shoulders', 'traps']),
-  '업라이트 로우': M(['shoulders', 'traps'], ['biceps']),
-  슈러그: M(['traps'], ['forearms']),
+  '오버헤드 프레스': M(['frontDelts', 'sideDelts'], ['triceps', 'trapsUpper', 'chestUpper']),
+  '덤벨 숄더 프레스': M(['frontDelts', 'sideDelts'], ['triceps']),
+  '숄더 프레스 머신': M(['frontDelts', 'sideDelts'], ['triceps']),
+  '사이드 레터럴 레이즈': M(['sideDelts'], ['trapsUpper', 'frontDelts']),
+  '프론트 레이즈': M(['frontDelts'], ['chestUpper']),
+  '리어 델트 플라이': M(['rearDelts'], ['trapsMid']),
+  페이스풀: M(['rearDelts'], ['trapsMid', 'sideDelts']),
+  '업라이트 로우': M(['sideDelts', 'trapsUpper'], ['frontDelts', 'biceps']),
+  슈러그: M(['trapsUpper'], ['forearms']),
   // 하체
-  스쿼트: M(['quads', 'glutes'], ['hamstrings', 'lowerBack', 'abs']),
-  '프론트 스쿼트': M(['quads'], ['glutes', 'abs', 'lowerBack']),
-  '레그 프레스': M(['quads', 'glutes'], ['hamstrings']),
-  '핵 스쿼트': M(['quads'], ['glutes']),
-  런지: M(['quads', 'glutes'], ['hamstrings']),
-  '불가리안 스플릿 스쿼트': M(['quads', 'glutes'], ['hamstrings']),
+  스쿼트: M(['quads', 'glutes'], ['adductors', 'hamstrings', 'lowerBack']),
+  '프론트 스쿼트': M(['quads'], ['glutes', 'adductors', 'abs', 'lowerBack']),
+  '레그 프레스': M(['quads', 'glutes'], ['adductors', 'hamstrings']),
+  '핵 스쿼트': M(['quads'], ['glutes', 'adductors']),
+  런지: M(['quads', 'glutes'], ['gluteMed', 'adductors', 'hamstrings']),
+  '불가리안 스플릿 스쿼트': M(['quads', 'glutes'], ['gluteMed', 'adductors', 'hamstrings']),
   '레그 익스텐션': M(['quads']),
   '레그 컬': M(['hamstrings'], ['calves']),
-  '힙 쓰러스트': M(['glutes'], ['hamstrings']),
+  '힙 쓰러스트': M(['glutes'], ['gluteMed', 'hamstrings']),
   '카프 레이즈': M(['calves']),
   굿모닝: M(['hamstrings', 'lowerBack'], ['glutes']),
   // 팔
@@ -87,21 +106,21 @@ export const DEFAULT_MUSCLES: Record<string, MuscleMap> = {
   '트라이셉스 푸시다운': M(['triceps']),
   '라잉 트라이셉스 익스텐션': M(['triceps']),
   '오버헤드 트라이셉스 익스텐션': M(['triceps']),
-  '클로즈그립 벤치프레스': M(['triceps'], ['chest', 'shoulders']),
+  '클로즈그립 벤치프레스': M(['triceps'], ['chest', 'frontDelts']),
   // 코어
   크런치: M(['abs']),
-  '행잉 레그 레이즈': M(['abs'], ['forearms']),
-  플랭크: M(['abs'], ['shoulders']),
-  '케이블 크런치': M(['abs']),
-  'AB 롤아웃': M(['abs'], ['lats', 'shoulders']),
-  '러시안 트위스트': M(['abs']),
+  '행잉 레그 레이즈': M(['abs'], ['obliques', 'forearms']),
+  플랭크: M(['abs'], ['obliques', 'frontDelts']),
+  '케이블 크런치': M(['abs'], ['obliques']),
+  'AB 롤아웃': M(['abs'], ['obliques', 'lats', 'frontDelts']),
+  '러시안 트위스트': M(['obliques'], ['abs']),
 }
 
 /** 사용자 운동 등 매핑이 없을 때 부위 → 기본 주동근 */
 export const BODY_PART_DEFAULT: Record<BodyPart, Muscle[]> = {
   가슴: ['chest'],
   등: ['lats'],
-  어깨: ['shoulders'],
+  어깨: ['frontDelts', 'sideDelts'],
   하체: ['quads'],
   팔: ['biceps'],
   코어: ['abs'],
@@ -115,10 +134,52 @@ export function defaultMusclesFor(ex: Pick<Exercise, 'name' | 'bodyPart'>): Musc
   return { primary: [...BODY_PART_DEFAULT[ex.bodyPart]], secondary: [] }
 }
 
-/** 실제 사용할 매핑: 저장된 값(사용자 편집 포함) 우선 */
+/** 옛(v2) 굵은 근육 → 새 세부 근육 */
+export const LEGACY_TO_FINE: Record<string, Muscle[]> = {
+  chest: ['chest', 'chestUpper'],
+  shoulders: ['frontDelts', 'sideDelts', 'rearDelts'],
+  traps: ['trapsUpper', 'trapsMid'],
+}
+const FINE = new Set<string>(MUSCLES)
+
+const uniq = <T,>(xs: T[]) => [...new Set(xs)]
+
+/**
+ * 근육 이름 목록을 새 체계로 변환 (알 수 없는 이름은 버림).
+ * legacy=true: v2 데이터임이 확실할 때(마이그레이션/옛 백업) — 'chest'도 윗가슴+중하부로 확장.
+ * legacy=false: 새 이름은 그대로 두고, 남아 있는 옛 이름(shoulders, traps)만 변환. 멱등.
+ */
+export function toFine(list: readonly string[] | undefined, legacy = false): Muscle[] {
+  return uniq(
+    (list ?? []).flatMap((m) => {
+      if (m in LEGACY_TO_FINE && (legacy || !FINE.has(m))) return LEGACY_TO_FINE[m]
+      return FINE.has(m) ? [m as Muscle] : []
+    }),
+  )
+}
+
+const sameSet = (a: readonly string[] = [], b: readonly string[] = []) =>
+  a.length === b.length && a.every((x) => b.includes(x))
+
+/**
+ * v3 마이그레이션: 저장된 매핑을 세부 근육 체계로.
+ * - 매핑 없음 → 새 기본값
+ * - v2 기본값 그대로(사용자가 편집 안 함) → 새 기본값
+ * - 사용자가 편집한 값 → 굵은 근육을 세부 근육으로 변환 (가슴→윗가슴+중하부, 어깨→전/측/후면, 승모→상부+중하부)
+ */
+export function migrateMapping(ex: Pick<Exercise, 'name' | 'bodyPart'> & { primary?: readonly string[]; secondary?: readonly string[] }): MuscleMap {
+  if (!ex.primary) return defaultMusclesFor(ex)
+  const legacy: LegacyMap = LEGACY_DEFAULTS[ex.name] ?? { primary: LEGACY_BODY_PART[ex.bodyPart], secondary: [] }
+  if (sameSet(ex.primary, legacy.primary) && sameSet(ex.secondary, legacy.secondary)) return defaultMusclesFor(ex)
+  const primary = toFine(ex.primary, true)
+  return { primary, secondary: toFine(ex.secondary, true).filter((m) => !primary.includes(m)) }
+}
+
+/** 실제 사용할 매핑: 저장된 값(사용자 편집 포함) 우선. 옛 이름이 섞여 있어도 안전하게 변환. */
 export function musclesFor(ex: Exercise): MuscleMap {
-  if (ex.primary) return { primary: ex.primary, secondary: (ex.secondary ?? []).filter((m) => !ex.primary!.includes(m)) }
-  return defaultMusclesFor(ex)
+  if (!ex.primary) return defaultMusclesFor(ex)
+  const primary = toFine(ex.primary)
+  return { primary, secondary: toFine(ex.secondary).filter((m) => !primary.includes(m)) }
 }
 
 /** 근육별 가중치 (주동 1, 보조 0.5, 중복 시 큰 값) */

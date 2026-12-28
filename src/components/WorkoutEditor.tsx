@@ -4,6 +4,7 @@ import { addExercise } from '../lib/actions'
 import { fmtSets, fmtWeight, lastSessionSets, round2, setsVolume, suggestNext, WEIGHT_STEP } from '../lib/overload'
 import type { Exercise, SetEntry, Workout, WorkoutExercise } from '../lib/types'
 import { ExercisePicker } from './ExercisePicker'
+import { MuscleSheet } from './MuscleEditor'
 import { NumField } from './NumField'
 import { Button, Icon } from './ui'
 
@@ -63,6 +64,7 @@ function ExerciseCard({
   workout, item, exercise, all,
 }: { workout: Workout; item: WorkoutExercise; exercise?: Exercise; all: Workout[] }) {
   const [editing, setEditing] = useState(false)
+  const [muscleSheet, setMuscleSheet] = useState(false)
   const last = useMemo(
     () => lastSessionSets(all, item.exerciseId, { excludeWorkoutId: workout.id, before: workout.startedAt }),
     [all, item.exerciseId, workout.id, workout.startedAt],
@@ -154,6 +156,12 @@ function ExerciseCard({
             </button>
           </div>
         )}
+        {editing && exercise && (
+          <button onClick={() => setMuscleSheet(true)} className="h-9 px-3 rounded-lg bg-zinc-800 text-zinc-300 text-sm">
+            자극 근육 편집
+          </button>
+        )}
+        {exercise && <MuscleSheet exercise={exercise} open={muscleSheet} onClose={() => setMuscleSheet(false)} />}
         {editing && (
           <label className="flex items-center gap-2 text-zinc-400">
             목표 반복수

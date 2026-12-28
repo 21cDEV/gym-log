@@ -1,84 +1,128 @@
 import { useMemo, useState } from 'react'
 import { fmtVolume } from '../lib/hooks'
 import {
-  BUCKETS, MUSCLE_LABEL, PERIOD_LABEL, muscleStats, periodRange, stimulusBucket, underTrained,
+  BUCKETS, MUSCLE_GROUPS, MUSCLE_LABEL, PERIOD_LABEL, muscleStats, periodRange, stimulusBucket, underTrained,
   type MuscleStat, type Period, type StimulusBucket,
 } from '../lib/muscles'
-import { MUSCLES, type Exercise, type Muscle, type Workout } from '../lib/types'
+import type { Exercise, Muscle, Workout } from '../lib/types'
 
-/** 다크 테마용 순차 램프 (자극이 많을수록 밝은 액센트) */
+/**
+ * 다크 테마용 순차 램프 (자극이 많을수록 밝음). 카드 배경 #18181b 대비:
+ * 미자극 2.29:1(중립 회색 + 외곽선), 낮음 4.02, 보통 6.62, 충분 10.31, 많음 16.54.
+ * 인접 단계 간 대비 1.76 / 1.64 / 1.56 / 1.60.
+ */
 export const BUCKET_FILL: Record<StimulusBucket, string> = {
-  none: '#3f3f46',
-  low: '#3f6212',
-  mid: '#65a30d',
-  good: '#a3e635',
-  high: '#d9f99d',
+  none: '#52525b',
+  low: '#578513',
+  mid: '#71af13',
+  good: '#8adb12',
+  high: '#edfdd4',
 }
 const BODY = '#27272a' // 근육이 아닌 부분 (머리, 손, 관절)
+const OUTLINE = '#71717a' // 미자극 근육/실루엣 외곽선 (배경 대비 3.9:1)
+const GAP = '#18181b' // 자극된 근육 사이 구분선
 
 type Shape = { muscle: Muscle; d: string }
 
-/** 좌우 대칭 도형: 왼쪽 반쪽 path를 x=50 기준으로 반전 */
+/** 좌우 대칭: 왼쪽 반쪽 path의 x를 100-x로 반전 */
 const mirror = (d: string) =>
-  d.replace(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g, (_, x, y) => `${100 - parseFloat(x)} ${y}`)
+  d.replace(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g, (_, x, y) => `${round(100 - parseFloat(x))} ${y}`)
+const round = (n: number) => Math.round(n * 100) / 100
 const pair = (muscle: Muscle, d: string): Shape[] => [{ muscle, d }, { muscle, d: mirror(d) }]
 const ellipse = (cx: number, cy: number, rx: number, ry: number) =>
   `M ${cx - rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx + rx} ${cy} A ${rx} ${ry} 0 1 0 ${cx - rx} ${cy} Z`
 
-// viewBox 0 0 100 220. 직접 그린 단순화된 실루엣.
-const SILHOUETTE = [
-  ellipse(50, 13, 9, 10.5), // 머리
-  'M 45 22 L 55 22 L 56 30 L 44 30 Z', // 목
-  ellipse(18.5, 107, 4, 5), ellipse(81.5, 107, 4, 5), // 손
-  'M 38 100 L 62 100 L 60 112 L 50 116 L 40 112 Z', // 골반
-  ellipse(40.5, 160, 6, 4), ellipse(59.5, 160, 6, 4), // 무릎
-  ellipse(39, 207, 6, 3.5), ellipse(61, 207, 6, 3.5), // 발
-]
+// ── 직접 그린 단순화 해부학 실루엣 (viewBox 0 0 100 216) ──
+/** 몸 바탕: 몸통 + 굵은 선으로 그린 팔다리 */
+function BodyBase() {
+  const limb = { stroke: BODY, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' }
+  return (
+    <g>
+      <path d={ellipse(50, 12, 7.5, 9.5)} fill={BODY} stroke={OUTLINE} strokeWidth={0.5} />
+      <path d="M 45 20 L 55 20 L 56.5 29 L 43.5 29 Z" fill={BODY} />
+      <path d="M 25 32 Q 37 27 50 27 Q 63 27 75 32 L 66 56 Q 63 76 63 100 L 37 100 Q 37 76 34 56 Z" fill={BODY} />
+      <path d="M 26 40 L 23 74 L 19.5 104" {...limb} strokeWidth={9} />
+      <path d="M 74 40 L 77 74 L 80.5 104" {...limb} strokeWidth={9} />
+      <path d={ellipse(19, 110, 3.6, 5.5)} fill={BODY} />
+      <path d={ellipse(81, 110, 3.6, 5.5)} fill={BODY} />
+      <path d="M 37 98 L 63 98 L 64 112 L 50 120 L 36 112 Z" fill={BODY} />
+      <path d="M 42 110 L 40.5 160 L 39 203" {...limb} strokeWidth={13} />
+      <path d="M 58 110 L 59.5 160 L 61 203" {...limb} strokeWidth={13} />
+      <path d={ellipse(38.5, 208, 6, 3.2)} fill={BODY} />
+      <path d={ellipse(61.5, 208, 6, 3.2)} fill={BODY} />
+    </g>
+  )
+}
+
+// 어깨/팔은 앞뒤 같은 위치를 공유
+const DELT_FRONT = 'M 37 30.5 Q 30 29.5 27.5 35 Q 26.5 41 28.5 47 Q 33 44 35.5 40 Q 37.5 35.5 37 30.5 Z'
+const DELT_SIDE = 'M 27.5 35 Q 22.5 38 22 47 Q 23 50.5 26 50 Q 28.5 49 28.5 47 Q 26.5 41 27.5 35 Z'
+const UPPER_ARM = 'M 22.5 51.5 Q 20.5 61 22 72 Q 25.5 74.5 29.5 71.5 Q 31 62 30 52 Q 26 53.5 22.5 51.5 Z'
+const FOREARM = 'M 21.5 75.5 Q 16.5 88 17.5 104 L 21.5 104 Q 26.5 91 29.5 75 Q 25.5 77.5 21.5 75.5 Z'
 
 const FRONT: Shape[] = [
-  { muscle: 'traps', d: 'M 44 29 L 56 29 L 63 35 L 37 35 Z' },
-  ...pair('shoulders', 'M 36 35 Q 24 34 21.5 46 Q 26 50 34 47 Q 37 41 36 35 Z'),
-  ...pair('chest', 'M 49 37 L 38 36 Q 34 40 34.5 49 Q 39 57 49 55 Z'),
-  ...pair('biceps', 'M 21.5 49 Q 19 60 21 72 Q 25 74 29 71 Q 31 60 30.5 50 Q 26 51 21.5 49 Z'),
-  ...pair('forearms', 'M 20.5 75 Q 16.5 88 17 102 L 21.5 102 Q 26 90 28.5 75 Q 24.5 77 20.5 75 Z'),
-  { muscle: 'abs', d: 'M 41 58 Q 50 55 59 58 L 58.5 97 Q 50 100 41.5 97 Z' },
-  ...pair('quads', 'M 39 113 Q 32 118 32.5 136 Q 34 152 40 156 Q 46 152 48.5 136 L 49 118 Q 45 117 39 113 Z'),
-  ...pair('calves', 'M 35 166 Q 33 180 36 200 L 41 200 Q 45 182 44.5 166 Q 40 164 35 166 Z'),
+  ...pair('trapsUpper', 'M 44.5 24.5 L 49.8 25.5 L 49.8 29 L 38 30.5 Z'),
+  ...pair('frontDelts', DELT_FRONT),
+  ...pair('sideDelts', DELT_SIDE),
+  ...pair('chestUpper', 'M 49.6 31 L 38.5 31.5 Q 35.8 35 35.6 41 L 49.6 41.5 Z'),
+  ...pair('chest', 'M 49.6 42.5 L 35.6 42 Q 35 50 38 54 Q 43 58.5 49.6 56.5 Z'),
+  ...pair('biceps', UPPER_ARM),
+  ...pair('forearms', FOREARM),
+  { muscle: 'abs', d: 'M 44 58.5 Q 50 56.5 56 58.5 L 55.6 97 Q 50 100 44.4 97 Z' },
+  ...pair('obliques', 'M 37.2 57 Q 41.5 57.5 43 59 L 43.4 95 Q 39.8 93 38.4 87 Q 35.6 73 37.2 57 Z'),
+  ...pair('quads', 'M 39 111 L 44 114.5 Q 46 127 46.6 142 Q 45.6 155 40.4 158 Q 34 153.5 32.6 138 Q 32 120 39 111 Z'),
+  ...pair('adductors', 'M 44 114.5 L 49.4 112.5 L 49 130 Q 48 138 46.6 142 Q 46 127 44 114.5 Z'),
+  ...pair('calves', 'M 34.8 167.5 Q 32.6 182 35.8 200 L 41.6 200 Q 45.6 183 45 167.5 Q 40 165.5 34.8 167.5 Z'),
 ]
+/** 근육 위 장식선 (복근 마디, 정중선) — 터치에는 영향 없음 */
+const FRONT_DETAILS = 'M 50 59 L 50 97 M 44.4 67 L 55.6 67 M 44.3 76 L 55.7 76 M 44.3 85.5 L 55.7 85.5'
 
 const BACK: Shape[] = [
-  { muscle: 'traps', d: 'M 50 25 L 60 32 L 63 36 L 55 52 L 50 62 L 45 52 L 37 36 L 40 32 Z' },
-  ...pair('shoulders', 'M 36 35 Q 24 34 21.5 46 Q 26 50 34 47 Q 37 41 36 35 Z'),
-  ...pair('lats', 'M 44 51 L 36.5 39 Q 33 48 35 62 Q 38 74 45 80 L 48.5 72 Z'),
-  ...pair('triceps', 'M 21.5 49 Q 19 60 21 72 Q 25 74 29 71 Q 31 60 30.5 50 Q 26 51 21.5 49 Z'),
-  ...pair('forearms', 'M 20.5 75 Q 16.5 88 17 102 L 21.5 102 Q 26 90 28.5 75 Q 24.5 77 20.5 75 Z'),
-  { muscle: 'lowerBack', d: 'M 46 76 L 50 66 L 54 76 L 55 97 L 45 97 Z' },
-  ...pair('glutes', 'M 49.5 100 L 41 99 Q 34 104 35.5 114 Q 41 121 49.5 117 Z'),
-  ...pair('hamstrings', 'M 36 121 Q 32 132 33.5 145 Q 36 155 40.5 156 Q 46 154 48 143 L 48.5 122 Q 42 124 36 121 Z'),
-  ...pair('calves', 'M 34.5 165 Q 31 176 35 192 Q 38 198 41 196 Q 46 182 45 166 Q 40 163 34.5 165 Z'),
+  { muscle: 'trapsUpper', d: 'M 50 21.5 L 55.5 25.5 L 63 30.5 L 56 33.5 L 50 35 L 44 33.5 L 37 30.5 L 44.5 25.5 Z' },
+  { muscle: 'trapsMid', d: 'M 50 35.5 L 56 34 L 61.5 38 L 56 50.5 L 50 62 L 44 50.5 L 38.5 38 L 44 34 Z' },
+  ...pair('rearDelts', DELT_FRONT),
+  ...pair('sideDelts', DELT_SIDE),
+  ...pair('lats', 'M 38.4 39 L 43.6 51 L 49.4 62.5 L 47.6 73.5 L 44.6 82 Q 38 74.5 35.6 62 Q 34.2 48 38.4 39 Z'),
+  ...pair('triceps', UPPER_ARM),
+  ...pair('forearms', FOREARM),
+  { muscle: 'lowerBack', d: 'M 50 65.5 L 52.6 73.5 L 55.4 82 L 56 96 L 44 96 L 44.6 82 L 47.4 73.5 Z' },
+  ...pair('gluteMed', 'M 36.6 91 Q 35 96.5 36 103 Q 38.6 100 42.4 98 L 43.6 92.5 Q 40 90.5 36.6 91 Z'),
+  ...pair('glutes', 'M 49.6 98.5 L 42.8 98.5 Q 36.2 102 36.2 111.5 Q 40.4 120.5 49.6 118 Z'),
+  ...pair('hamstrings', 'M 36 122 Q 32 133 33.6 146 Q 36 156 40.6 157 Q 46 155 48 144 L 48.6 122 Q 42 124.5 36 122 Z'),
+  ...pair('adductors', 'M 48.6 122 L 49.6 121 L 49.4 136 Q 48.6 141 48 144 Z'),
+  ...pair('calves', 'M 34.6 166 Q 31 177 35 193 Q 38 199 41 197 Q 46 183 45 167 Q 40 164 34.6 166 Z'),
 ]
+const BACK_DETAILS = 'M 50 36 L 50 62 M 50 67 L 50 95'
 
 function Figure({
-  shapes, label, fill, selected, onSelect,
-}: { shapes: Shape[]; label: string; fill: (m: Muscle) => string; selected: Muscle | null; onSelect: (m: Muscle) => void }) {
+  shapes, details, label, bucket, selected, onSelect,
+}: {
+  shapes: Shape[]; details: string; label: string; bucket: (m: Muscle) => StimulusBucket
+  selected: Muscle | null; onSelect: (m: Muscle) => void
+}) {
   return (
     <figure className="flex-1 min-w-0">
-      <svg viewBox="0 0 100 214" className="w-full h-auto max-h-80" role="group" aria-label={`${label} 근육 지도`}>
-        {SILHOUETTE.map((d, i) => <path key={i} d={d} fill={BODY} />)}
-        {shapes.map((s, i) => (
-          <path
-            key={i}
-            d={s.d}
-            fill={fill(s.muscle)}
-            stroke={selected === s.muscle ? '#fafafa' : '#18181b'}
-            strokeWidth={selected === s.muscle ? 1.4 : 0.8}
-            strokeLinejoin="round"
-            className="cursor-pointer transition-[fill] duration-200"
-            role="button"
-            aria-label={MUSCLE_LABEL[s.muscle]}
-            onClick={() => onSelect(s.muscle)}
-          />
-        ))}
+      <svg viewBox="0 0 100 216" className="w-full h-auto max-h-96" role="group" aria-label={`${label} 근육 지도`}>
+        <BodyBase />
+        {shapes.map((s, i) => {
+          const b = bucket(s.muscle)
+          const on = selected === s.muscle
+          return (
+            <path
+              key={i}
+              d={s.d}
+              fill={BUCKET_FILL[b]}
+              stroke={on ? '#fafafa' : b === 'none' ? OUTLINE : GAP}
+              strokeWidth={on ? 1.3 : 0.6}
+              strokeLinejoin="round"
+              className="cursor-pointer transition-[fill] duration-200"
+              role="button"
+              aria-label={MUSCLE_LABEL[s.muscle]}
+              onClick={() => onSelect(s.muscle)}
+            />
+          )
+        })}
+        <path d={details} fill="none" stroke={GAP} strokeWidth={0.5} strokeOpacity={0.7} pointerEvents="none" />
       </svg>
       <figcaption className="text-center text-xs text-zinc-500 -mt-1">{label}</figcaption>
     </figure>
@@ -91,11 +135,11 @@ export function MuscleMapCard({ workouts, exMap, now }: { workouts: Workout[]; e
   const [period, setPeriod] = useState<Period>('thisWeek')
   const [selected, setSelected] = useState<Muscle | null>(null)
   const stats = useMemo(() => muscleStats(workouts, exMap, periodRange(period, now)), [workouts, exMap, period, now])
-  const fill = (m: Muscle) => BUCKET_FILL[stimulusBucket(stats[m].sets)]
+  const bucket = (m: Muscle) => stimulusBucket(stats[m].sets)
+  const fill = (m: Muscle) => BUCKET_FILL[bucket(m)]
   const weak = underTrained(stats)
   const sel: MuscleStat | null = selected ? stats[selected] : null
   const unit = period === 'last4w' ? '주 평균 ' : ''
-  const ranked = MUSCLES.map((m) => stats[m]).sort((a, b) => b.sets - a.sets)
 
   return (
     <section className="bg-zinc-900 rounded-2xl p-4">
@@ -117,14 +161,14 @@ export function MuscleMapCard({ workouts, exMap, now }: { workouts: Workout[]; e
       </div>
 
       <div className="flex gap-2 mt-3 max-w-md mx-auto">
-        <Figure shapes={FRONT} label="앞" fill={fill} selected={selected} onSelect={setSelected} />
-        <Figure shapes={BACK} label="뒤" fill={fill} selected={selected} onSelect={setSelected} />
+        <Figure shapes={FRONT} details={FRONT_DETAILS} label="앞" bucket={bucket} selected={selected} onSelect={setSelected} />
+        <Figure shapes={BACK} details={BACK_DETAILS} label="뒤" bucket={bucket} selected={selected} onSelect={setSelected} />
       </div>
 
       <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1 mt-3 text-[11px] text-zinc-400" aria-label="범례 (주당 세트)">
         {BUCKETS.map((b) => (
           <li key={b.id} className="flex items-center gap-1">
-            <span className="w-3 h-3 rounded-sm" style={{ background: BUCKET_FILL[b.id] }} />
+            <span className="w-3 h-3 rounded-sm" style={{ background: BUCKET_FILL[b.id], boxShadow: b.id === 'none' ? `inset 0 0 0 1px ${OUTLINE}` : undefined }} />
             {b.label} <span className="text-zinc-600 tabular">{b.range}</span>
           </li>
         ))}
@@ -176,17 +220,21 @@ export function MuscleMapCard({ workouts, exMap, now }: { workouts: Workout[]; e
           <thead className="text-zinc-500">
             <tr><th className="text-left font-normal py-1">근육</th><th className="text-right font-normal">{unit}세트</th><th className="text-right font-normal">볼륨</th></tr>
           </thead>
-          <tbody>
-            {ranked.map((r) => (
-              <tr key={r.muscle} className="border-t border-zinc-800" onClick={() => setSelected(r.muscle)}>
-                <td className="py-1.5 flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-sm" style={{ background: fill(r.muscle) }} />{MUSCLE_LABEL[r.muscle]}
-                </td>
-                <td className="text-right">{fmtSets(r.sets)}</td>
-                <td className="text-right text-zinc-400">{fmtVolume(r.volume)}</td>
-              </tr>
-            ))}
-          </tbody>
+          {MUSCLE_GROUPS.map((g) => (
+            <tbody key={g.label}>
+              <tr><td colSpan={3} className="pt-2.5 pb-0.5 text-[11px] font-bold text-zinc-500">{g.label}</td></tr>
+              {g.muscles.map((m) => stats[m]).map((r) => (
+                <tr key={r.muscle} className="border-t border-zinc-800 cursor-pointer" onClick={() => setSelected(r.muscle)}>
+                  <td className="py-1.5 flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm" style={{ background: fill(r.muscle), boxShadow: bucket(r.muscle) === 'none' ? `inset 0 0 0 1px ${OUTLINE}` : undefined }} />
+                    {MUSCLE_LABEL[r.muscle]}
+                  </td>
+                  <td className="text-right">{fmtSets(r.sets)}</td>
+                  <td className="text-right text-zinc-400">{fmtVolume(r.volume)}</td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
         </table>
       </details>
     </section>

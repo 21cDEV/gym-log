@@ -1,7 +1,8 @@
 import Dexie, { type Table } from 'dexie'
 import type { Exercise, Routine, Workout } from './types'
 import { SEED_EXERCISES } from './seed'
-import { defaultMusclesFor } from './muscles'
+import { migrateMapping } from './muscles'
+import { legacyDefaultFor } from './muscles-legacy'
 
 export class AppDB extends Dexie {
   exercises!: Table<Exercise, string>
@@ -23,7 +24,20 @@ export class AppDB extends Dexie {
       })
       .upgrade((tx) =>
         tx.table('exercises').toCollection().modify((ex: Exercise) => {
-          if (!ex.primary) Object.assign(ex, defaultMusclesFor(ex))
+          // v2 당시 기본값으로 채워야 v3에서 '편집 안 한 기본값'으로 인식됨
+          if (!ex.primary) Object.assign(ex, legacyDefaultFor(ex))
+        }),
+      )
+    // v3: 굵은 근육 13개 → 세부 근육 20개. 편집 안 한 기본값은 새 기본값으로, 편집한 값은 변환.
+    this.version(3)
+      .stores({
+        exercises: 'id, name, bodyPart',
+        workouts: 'id, status, startedAt, routineId',
+        routines: 'id, name, updatedAt',
+      })
+      .upgrade((tx) =>
+        tx.table('exercises').toCollection().modify((ex: Exercise) => {
+          Object.assign(ex, migrateMapping(ex))
         }),
       )
     this.on('populate', (tx) => {
@@ -51,7 +65,8 @@ export async function mutateWorkout(id: string, fn: (w: Workout) => void) {
 
 export interface BackupFile {
   app: 'training-dashboard'
-  version: 1
+  /** 1: 근육 매핑 v2(굵은 근육) 이하, 2: 세부 근육 */
+  version: 1 | 2
   exportedAt: string
   exercises: Exercise[]
   workouts: Workout[]
@@ -61,7 +76,7 @@ export interface BackupFile {
 export async function exportData(): Promise<BackupFile> {
   return {
     app: 'training-dashboard',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     exercises: await db.exercises.toArray(),
     workouts: await db.workouts.toArray(),
@@ -82,7 +97,9 @@ export async function importData(data: BackupFile, mode: 'replace' | 'merge') {
     if (mode === 'replace') {
       await Promise.all([db.exercises.clear(), db.workouts.clear(), db.routines.clear()])
     }
-    await db.exercises.bulkPut(data.exercises)
+    // 옛 백업의 근육 매핑은 세부 근육으로 변환
+    const exercises = (data.version ?? 1) < 2 ? data.exercises.map((e) => ({ ...e, ...migrateMapping(e) })) : data.exercises
+    await db.exercises.bulkPut(exercises)
     await db.workouts.bulkPut(data.workouts)
     await db.routines.bulkPut(data.routines)
     // 진행 중 운동이 둘 이상이면 최신 것만 남김

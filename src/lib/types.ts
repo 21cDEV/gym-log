@@ -13,8 +13,12 @@ export interface Exercise {
 }
 
 export const MUSCLES = [
-  'chest', 'shoulders', 'biceps', 'triceps', 'forearms', 'abs',
-  'lats', 'traps', 'lowerBack', 'glutes', 'quads', 'hamstrings', 'calves',
+  'chestUpper', 'chest',
+  'frontDelts', 'sideDelts', 'rearDelts',
+  'biceps', 'triceps', 'forearms',
+  'abs', 'obliques',
+  'trapsUpper', 'trapsMid', 'lats', 'lowerBack',
+  'glutes', 'gluteMed', 'adductors', 'quads', 'hamstrings', 'calves',
 ] as const
 export type Muscle = (typeof MUSCLES)[number]
 
