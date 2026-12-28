@@ -1,6 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useRef, useState } from 'react'
-import { clearAll, db, exportData, importData, parseBackup, type BackupFile } from '../lib/db'
+import { useEffect, useRef, useState } from 'react'
+import { clearAll, db, importData, parseBackup, type BackupFile } from '../lib/db'
+import { fmtLastBackup } from '../lib/backup'
+import { canShareFile, runBackup } from '../lib/backupActions'
+import { PERSIST_LABEL, persistStatus, requestPersist, type PersistStatus } from '../lib/storage'
 import { Button, Card, Header, Page, Sheet } from '../components/ui'
 
 export function SettingsScreen() {
@@ -8,23 +11,25 @@ export function SettingsScreen() {
     workouts: await db.workouts.where('status').equals('done').count(),
     routines: await db.routines.count(),
     custom: (await db.exercises.toArray()).filter((e) => e.custom).length,
+    lastBackupAt: (await db.meta.get('lastBackupAt'))?.value,
   }), [])
+  const [persist, setPersist] = useState<PersistStatus | null>(null)
+  useEffect(() => {
+    persistStatus().then(setPersist)
+  }, [])
+  const share = canShareFile()
   const fileRef = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<BackupFile | null>(null)
   const [msg, setMsg] = useState('')
 
-  const doExport = async () => {
-    const data = await exportData()
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `training-backup-${new Date().toISOString().slice(0, 10)}.json`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setMsg(`내보내기 완료: 운동 ${data.workouts.length}개, 루틴 ${data.routines.length}개`)
+  const doExport = async (mode: 'auto' | 'download' = 'auto') => {
+    try {
+      const { result, workouts } = await runBackup(mode)
+      if (result === 'cancelled') setMsg('공유를 취소해서 백업되지 않았어요.')
+      else setMsg(`백업 완료 (${result === 'shared' ? '공유' : '다운로드'}): 운동 ${workouts}개`)
+    } catch (e) {
+      setMsg(`백업 실패: ${(e as Error).message}`)
+    }
   }
 
   const onFile = async (f: File | undefined) => {
@@ -57,12 +62,40 @@ export function SettingsScreen() {
           {counts && (
             <p className="text-sm text-zinc-500 mt-2 tabular">운동 기록 {counts.workouts} · 루틴 {counts.routines} · 사용자 운동 {counts.custom}</p>
           )}
+          {counts && (
+            <p className="text-sm mt-1 tabular">
+              <span className="text-zinc-400">마지막 백업: </span>
+              <span className={counts.lastBackupAt === undefined ? 'text-amber-300' : 'text-zinc-200'}>{fmtLastBackup(counts.lastBackupAt, Date.now())}</span>
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-2 mt-4">
-            <Button variant="primary" onClick={doExport}>JSON 내보내기</Button>
+            <Button variant="primary" onClick={() => doExport()}>{share ? 'JSON 백업 (공유)' : 'JSON 내보내기'}</Button>
             <Button onClick={() => fileRef.current?.click()}>JSON 가져오기</Button>
           </div>
+          {share && (
+            <>
+              <p className="text-xs text-zinc-500 mt-2">iPhone: 공유 시트에서 ‘파일에 저장’ → iCloud Drive를 고르면 기기를 잃어도 안전합니다.</p>
+              <button className="text-xs text-zinc-400 underline mt-1 h-8" onClick={() => doExport('download')}>공유 대신 파일로 다운로드</button>
+            </>
+          )}
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           {msg && <p className="text-sm text-accent mt-3">{msg}</p>}
+        </Card>
+        <Card>
+          <h2 className="font-bold">영구 저장</h2>
+          <p className="text-sm mt-1">
+            <span className="text-zinc-400">상태: </span>
+            <span className={persist === 'granted' ? 'text-emerald-300' : persist === 'denied' ? 'text-amber-300' : 'text-zinc-300'}>
+              {persist ? PERSIST_LABEL[persist] : '확인 중…'}
+            </span>
+          </p>
+          <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
+            허용되면 기기 저장 공간이 부족해도 브라우저가 이 앱의 기록을 자동으로 지우지 않습니다.
+            거부되더라도 앱은 정상 동작하지만, 홈 화면에 설치하고 자주 사용하면 허용될 가능성이 높아집니다. 어느 경우든 JSON 백업을 권장합니다.
+          </p>
+          {persist !== 'granted' && persist !== 'unsupported' && (
+            <Button className="w-full mt-3" onClick={async () => setPersist(await requestPersist())}>영구 저장 다시 요청</Button>
+          )}
         </Card>
         <Card>
           <h2 className="font-bold">초기화</h2>

@@ -7,6 +7,7 @@ import {
 import { navigate } from '../lib/router'
 import { VolumeBars } from '../components/Charts'
 import { MuscleMapCard } from '../components/MuscleMap'
+import { BackupBanner } from '../components/BackupBanner'
 import { Button, Card, Empty, Header, Icon, Page, Stat, TrendBadge } from '../components/ui'
 
 const ORDER: Record<TrendStatus, number> = { 하락: 0, 정체: 1, 상승: 2, '데이터 부족': 3 }
@@ -55,6 +56,7 @@ export function DashboardScreen() {
           </Card>
         ) : (
           <>
+            <BackupBanner workouts={done} />
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <Stat label="이번 주 운동" value={`${thisWeek.count}회`} sub={`지난주 ${lastWeek.count}회`} />
               <Stat label="이번 주 볼륨" value={fmtVolume(thisWeek.volume)} sub={`지난주 ${fmtVolume(lastWeek.volume)}`} />

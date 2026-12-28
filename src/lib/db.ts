@@ -4,7 +4,14 @@ import { SEED_EXERCISES } from './seed'
 import { migrateMapping } from './muscles'
 import { legacyDefaultFor } from './muscles-legacy'
 
+/** 앱 설정/상태 키-값 (백업 시각 등). 백업 파일에는 포함하지 않음 */
+export interface MetaEntry {
+  key: 'lastBackupAt' | 'backupSnoozeUntil'
+  value: number
+}
+
 export class AppDB extends Dexie {
+  meta!: Table<MetaEntry, string>
   exercises!: Table<Exercise, string>
   workouts!: Table<Workout, string>
   routines!: Table<Routine, string>
@@ -40,6 +47,13 @@ export class AppDB extends Dexie {
           Object.assign(ex, migrateMapping(ex))
         }),
       )
+    // v4: meta 테이블 추가 (기존 데이터 그대로)
+    this.version(4).stores({
+      exercises: 'id, name, bodyPart',
+      workouts: 'id, status, startedAt, routineId',
+      routines: 'id, name, updatedAt',
+      meta: 'key',
+    })
     this.on('populate', (tx) => {
       tx.table('exercises').bulkAdd(SEED_EXERCISES)
     })
@@ -108,9 +122,14 @@ export async function importData(data: BackupFile, mode: 'replace' | 'merge') {
   })
 }
 
+export async function getMeta(key: MetaEntry['key']): Promise<number | undefined> {
+  return (await db.meta.get(key))?.value
+}
+export const setMeta = (key: MetaEntry['key'], value: number) => db.meta.put({ key, value })
+
 export async function clearAll() {
-  await db.transaction('rw', db.exercises, db.workouts, db.routines, async () => {
-    await Promise.all([db.exercises.clear(), db.workouts.clear(), db.routines.clear()])
+  await db.transaction('rw', [db.exercises, db.workouts, db.routines, db.meta], async () => {
+    await Promise.all([db.exercises.clear(), db.workouts.clear(), db.routines.clear(), db.meta.clear()])
     await db.exercises.bulkAdd(SEED_EXERCISES)
   })
 }
